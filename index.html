@@ -1100,6 +1100,9 @@
         <div style="margin:10px 0;">
           <button type="button" class="btn-gold" id="toggleGpsBtn">Login to Start Walking</button>
         </div>
+        <p style="font-size:11px; line-height:1.5; color:var(--muted); margin-bottom:10px;">
+          Keep this screen open during a GPS walk. Supported browsers keep the screen awake while tracking, but may pause GPS if you switch apps or lock your phone.
+        </p>
         <label for="gpsRouteSelect">Walking place / route</label>
         <select id="gpsRouteSelect" style="margin-bottom:10px;">
           <option value="Legacy AUP School Loop, Parammal">Legacy AUP School Loop, Parammal</option>
@@ -1237,10 +1240,9 @@
           <div class="card-title">Walk Reminders</div>
         </div>
         <p style="font-size:12px; line-height:1.55; color:var(--muted); margin-bottom:10px;">
-          The daily walk starts at 9:15 PM. With your permission, this device can remind you at 8:45 PM (Asia/Kolkata).
-          The app must be open; reminders do not arrive after you close it.
+          The daily walk starts at 9:15 PM. After push reminders are configured, this device can notify you at 8:45 PM (Asia/Kolkata), even when the app is closed. Your browser will ask permission when you enable reminders.
         </p>
-        <button type="button" class="btn-maroon" id="toggleWalkRemindersBtn" aria-pressed="false">Enable walk reminders</button>
+        <button type="button" class="btn-maroon" id="toggleWalkRemindersBtn" aria-pressed="false" disabled>Enable walk reminders</button>
         <p id="notificationStatus" role="status" style="font-size:11px; color:var(--muted); margin-top:8px;"></p>
       </section>
     </div>
@@ -1674,122 +1676,89 @@
       });
     });
 
-    const walkReminderEnabledKey = "pwc_walk_reminders_enabled";
+    const walkReminderEnabledKey = "pwc_push_reminders_enabled";
     let walkReminderInFlight = false;
 
-    function updateWalkReminderControl() {
+    async function updateWalkReminderControl() {
       const button = document.getElementById("toggleWalkRemindersBtn");
       const status = document.getElementById("notificationStatus");
-      const enabled = localStorage.getItem(walkReminderEnabledKey) === "true" &&
+      let enabled = localStorage.getItem(walkReminderEnabledKey) === "true" &&
         "Notification" in window && Notification.permission === "granted";
+      const pushSupported = "serviceWorker" in navigator && "PushManager" in window;
+      const pushConfigured = Boolean(
+        window.PWC_SUPABASE_CONFIG && window.PWC_SUPABASE_CONFIG.vapidPublicKey
+      );
+      if (enabled && pushSupported) {
+        try {
+          const registration = await navigator.serviceWorker.ready;
+          enabled = Boolean(await registration.pushManager.getSubscription());
+          if (!enabled) localStorage.removeItem(walkReminderEnabledKey);
+        } catch (error) {
+          console.error("Could not check the push reminder subscription.", error);
+          status.textContent = `Could not check reminder status: ${error.message || "push subscription error"}`;
+        }
+      }
+
       button.textContent = enabled ? "Turn off walk reminders" : "Enable walk reminders";
       button.setAttribute("aria-pressed", String(enabled));
+      button.disabled = walkReminderInFlight || !pushSupported || (!pushConfigured && !enabled);
       if (!("Notification" in window)) {
         status.textContent = "This browser does not support notifications.";
       } else if (Notification.permission === "denied") {
         status.textContent = "Notifications are blocked in browser settings. Allow them there to enable reminders.";
       } else if (enabled) {
-        status.textContent = "Daily reminder enabled on this device. Keep the app open around 8:45 PM.";
+        status.textContent = "Background reminder enabled on this device for 8:45 PM Asia/Kolkata.";
+      } else if (!pushSupported) {
+        status.textContent = "This browser does not support background push reminders.";
+      } else if (!pushConfigured) {
+        status.textContent = "Background reminders are not configured yet. Contact the club administrator.";
       } else {
         status.textContent = "Reminders are off. Enable them here and allow browser notifications.";
       }
     }
 
-    function kolkataClockParts() {
-      const parts = new Intl.DateTimeFormat("en", {
-        timeZone: "Asia/Kolkata",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23"
-      }).formatToParts(new Date()).reduce((result, part) => {
-        result[part.type] = part.value;
-        return result;
-      }, {});
-      return {
-        date: `${parts.year}-${parts.month}-${parts.day}`,
-        minuteOfDay: Number(parts.hour) * 60 + Number(parts.minute)
-      };
-    }
-
-    async function checkWalkReminder() {
-      if (localStorage.getItem(walkReminderEnabledKey) !== "true" ||
-          !("Notification" in window) || Notification.permission !== "granted") return;
-
-      const { date, minuteOfDay } = kolkataClockParts();
-      const reminderMinute = 20 * 60 + 45;
-      const walkMinute = 21 * 60 + 15;
-      if (minuteOfDay < reminderMinute || minuteOfDay >= walkMinute ||
-          localStorage.getItem(`pwc_walk_reminder_sent_${date}`) === "true" ||
-          walkReminderInFlight) return;
-
-      walkReminderInFlight = true;
-      try {
-        const title = "നമ്മുടെ നടത്തം 30 മിനിറ്റിനകം!";
-        const options = {
-          body: "ഇന്ന് രാത്രി 9:15-ന് നടത്തം തുടങ്ങും. തയ്യാറാകൂ; ആരോഗ്യത്തോടെ നടക്കാം!",
-          icon: "/static/posters/parammal-walking-club-logo.jpg"
-        };
-        if ("serviceWorker" in navigator) {
-          const registration = await navigator.serviceWorker.ready;
-          if (typeof registration.showNotification === "function") {
-            await registration.showNotification(title, options);
-          } else {
-            new Notification(title, options);
-          }
-        } else {
-          new Notification(title, options);
-        }
-        localStorage.setItem(`pwc_walk_reminder_sent_${date}`, "true");
-      } catch (error) {
-        console.error("Could not show the daily walk reminder.", error);
-        document.getElementById("notificationStatus").textContent =
-          `Could not show the reminder: ${error.message || "browser notification error"}`;
-      } finally {
-        walkReminderInFlight = false;
-      }
-    }
-
     document.getElementById("toggleWalkRemindersBtn").addEventListener("click", async () => {
       if (!("Notification" in window)) {
-        updateWalkReminderControl();
+        await updateWalkReminderControl();
         return;
       }
-      if (localStorage.getItem(walkReminderEnabledKey) === "true" &&
-          Notification.permission === "granted") {
-        localStorage.removeItem(walkReminderEnabledKey);
-        updateWalkReminderControl();
-        return;
-      }
-      try {
-        const permission = Notification.permission === "granted"
-          ? "granted"
-          : await Notification.requestPermission();
-        if (permission !== "granted") {
-          updateWalkReminderControl();
-          document.getElementById("notificationStatus").textContent =
-            "Browser permission was not granted. You can enable it later in browser settings.";
-          return;
-        }
-        localStorage.setItem(walkReminderEnabledKey, "true");
-        updateWalkReminderControl();
-        await checkWalkReminder();
-      } catch (error) {
-        console.error("Could not enable walk reminders.", error);
+      const enabled = localStorage.getItem(walkReminderEnabledKey) === "true" &&
+        Notification.permission === "granted";
+      if (!enabled && !getSessionMember()) {
         document.getElementById("notificationStatus").textContent =
-          `Could not enable reminders: ${error.message || "browser notification error"}`;
+          "Sign in before enabling personal walk reminders.";
+        openMemberLogin();
+        return;
+      }
+      walkReminderInFlight = true;
+      document.getElementById("toggleWalkRemindersBtn").disabled = true;
+      try {
+        if (enabled) {
+          await window.PWCSupabase.disablePushReminders();
+          localStorage.removeItem(walkReminderEnabledKey);
+        } else {
+          const permission = Notification.permission === "granted"
+            ? "granted"
+            : await Notification.requestPermission();
+          if (permission !== "granted") {
+            document.getElementById("notificationStatus").textContent =
+              "Browser permission was not granted. You can enable it later in browser settings.";
+            return;
+          }
+          await window.PWCSupabase.enablePushReminders();
+          localStorage.setItem(walkReminderEnabledKey, "true");
+        }
+      } catch (error) {
+        console.error("Could not update walk reminders.", error);
+        document.getElementById("notificationStatus").textContent =
+          `Could not update reminders: ${error.message || "push notification error"}`;
+      } finally {
+        walkReminderInFlight = false;
+        await updateWalkReminderControl();
       }
     });
 
-    updateWalkReminderControl();
-    void checkWalkReminder();
-    window.setInterval(() => { void checkWalkReminder(); }, 30000);
-    window.addEventListener("focus", () => { void checkWalkReminder(); });
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) void checkWalkReminder();
-    });
+    void updateWalkReminderControl();
 
     // Optional Announcement Modal
     const annModal = document.getElementById("annModalBackdrop");
@@ -2334,6 +2303,7 @@
     // Live GPS Tracking
     let gpsWatch = null;
     let gpsClock = null;
+    let gpsWakeLock = null;
     let gpsStart = null;
     let gpsKm = 0;
     let prevPt = null;
@@ -2361,6 +2331,43 @@
     const gpsBtn = document.getElementById("toggleGpsBtn");
     const gpsStatusLabel = document.getElementById("gpsStatusLabel");
 
+    async function acquireGpsWakeLock() {
+      if (!navigator.wakeLock || gpsWakeLock || !isWalking) return;
+      try {
+        const wakeLock = await navigator.wakeLock.request("screen");
+        if (!isWalking) {
+          await wakeLock.release();
+          return;
+        }
+        gpsWakeLock = wakeLock;
+        wakeLock.addEventListener("release", () => {
+          if (gpsWakeLock === wakeLock) gpsWakeLock = null;
+        });
+      } catch (error) {
+        console.warn("Could not keep the screen awake during the GPS walk.", error);
+      }
+    }
+
+    function releaseGpsWakeLock() {
+      const wakeLock = gpsWakeLock;
+      gpsWakeLock = null;
+      if (wakeLock) {
+        wakeLock.release().catch((error) => {
+          console.error("Could not release the GPS screen wake lock.", error);
+        });
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!isWalking) return;
+      if (document.visibilityState === "visible") {
+        void acquireGpsWakeLock();
+        gpsStatusLabel.textContent = "GPS tracking resumed; keep this screen open.";
+      } else {
+        gpsStatusLabel.textContent = "App is in the background; your device may pause GPS. Return to this screen.";
+      }
+    });
+
     gpsBtn.addEventListener("click", async () => {
       if (!isWalking) {
         if (!getSessionMember()) {
@@ -2386,6 +2393,7 @@
           return;
         }
         isWalking = true;
+        void acquireGpsWakeLock();
         gpsKm = 0;
         prevPt = null;
         gpsStart = Date.now();
@@ -2412,7 +2420,7 @@
               gpsStatusLabel.textContent = `Weak GPS signal (±${Math.round(accuracy)} m). Move outdoors.`;
               return;
             }
-            gpsStatusLabel.textContent = "GPS tracking";
+            gpsStatusLabel.textContent = "GPS tracking; keep this screen open.";
             const pt = [latitude, longitude];
             recordGpsPoint(pt);
             if (map && walkerMarker && routeLine) {
@@ -2444,6 +2452,7 @@
         isWalking = false;
         if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
         if (gpsClock !== null) clearInterval(gpsClock);
+        releaseGpsWakeLock();
         gpsWatch = null;
         gpsClock = null;
         gpsBtn.textContent = getSessionMember() ? "Start Live Walk" : "Login to Start Walking";

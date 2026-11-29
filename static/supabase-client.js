@@ -15,6 +15,7 @@
   };
 
   let supabase;
+  let vapidPublicKey = "";
   let configurationError;
 
   try {
@@ -26,6 +27,7 @@
       throw new Error("Add your Supabase project URL and publishable key to static/supabase-config.js.");
     }
     supabase = window.supabase.createClient(config.url, config.publishableKey);
+    vapidPublicKey = String(config.vapidPublicKey || "").trim();
   } catch (error) {
     configurationError = error;
   }
@@ -413,6 +415,108 @@
     return { id: String(data.id) };
   }
 
+  function pushSetupError(error) {
+    if (/push_subscriptions|register_push_subscription|schema cache|does not exist/i.test(String(error.message || "")) ||
+        error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42P01") {
+      console.error("Supabase push reminders require migration 007.", error);
+      return makeError("Background reminders are not configured yet. Ask the club administrator to complete the push reminder setup.", 503);
+    }
+    return normalizeSupabaseError(error, "push reminders");
+  }
+
+  function decodeVapidPublicKey(value) {
+    if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+      throw makeError("The push reminder public key is invalid.", 503);
+    }
+    const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    const binary = window.atob(padded);
+    const key = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+    if (key.length !== 65 || key[0] !== 4) {
+      throw makeError("The push reminder public key is invalid.", 503);
+    }
+    return key;
+  }
+
+  function requirePushSupport() {
+    if (!window.isSecureContext) {
+      throw makeError("Push reminders require a secure HTTPS connection.", 503);
+    }
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      throw makeError("This browser does not support background push reminders.", 503);
+    }
+    if (!vapidPublicKey) {
+      throw makeError("Background reminders are not configured yet. Ask the club administrator to complete the push reminder setup.", 503);
+    }
+  }
+
+  async function enablePushReminders() {
+    await ensureSupabaseReady();
+    requirePushSupport();
+    if (!("Notification" in window) || Notification.permission !== "granted") {
+      throw makeError("Allow notifications on this device before enabling reminders.", 403);
+    }
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    const createdSubscription = !subscription;
+    try {
+      if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: decodeVapidPublicKey(vapidPublicKey)
+        });
+      }
+
+      const serialized = subscription.toJSON();
+      const endpoint = String(serialized.endpoint || "");
+      const p256dh = String(serialized.keys && serialized.keys.p256dh || "");
+      const auth = String(serialized.keys && serialized.keys.auth || "");
+      if (!endpoint || !p256dh || !auth) {
+        throw makeError("The browser returned an incomplete push subscription.", 500);
+      }
+
+      const member = await currentMember();
+      const { error } = await supabase.rpc("register_push_subscription", {
+        p_endpoint: endpoint,
+        p_p256dh: p256dh,
+        p_auth: auth
+      });
+      if (error) throw pushSetupError(error);
+      return { ok: true, memberId: member.id };
+    } catch (error) {
+      if (createdSubscription && subscription) {
+        try {
+          await subscription.unsubscribe();
+        } catch (cleanupError) {
+          console.error("Could not remove the incomplete browser push subscription.", cleanupError);
+        }
+      }
+      throw error;
+    }
+  }
+
+  async function disablePushReminders() {
+    await ensureSupabaseReady();
+    const member = await currentMember();
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return { ok: true };
+
+    const { error } = await supabase.from("push_subscriptions")
+      .delete()
+      .eq("member_id", member.id)
+      .eq("endpoint", subscription.endpoint);
+    if (error) throw pushSetupError(error);
+
+    try {
+      await subscription.unsubscribe();
+    } catch (error) {
+      console.error("The server reminder was removed but the browser subscription could not be removed.", error);
+      throw makeError("The server reminder was removed, but this browser could not disable its push subscription. Try again from browser settings.", 500);
+    }
+    return { ok: true };
+  }
+
   window.PWCSupabase = {
     apiRequest,
     getWeeklyTopper,
@@ -420,6 +524,8 @@
     loadLogs,
     loadMoreLogs,
     loadAllLogs,
-    createWalk
+    createWalk,
+    enablePushReminders,
+    disablePushReminders
   };
 })();

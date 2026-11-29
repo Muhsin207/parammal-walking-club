@@ -1,4 +1,4 @@
-const CACHE_NAME = "parammal-walking-club-shell-v1";
+const CACHE_NAME = "parammal-walking-club-shell-v2";
 const APP_SHELL = [
   "/",
   "/static/manifest.webmanifest",
@@ -43,4 +43,38 @@ self.addEventListener("fetch", (event) => {
       throw new Error("The app shell is not available offline.");
     })
   );
+});
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch {
+      payload = { body: event.data.text() };
+    }
+  }
+
+  const title = String(payload.title || "Parammal Walking Club");
+  const options = {
+    body: String(payload.body || "നമ്മുടെ നടത്തം രാത്രി 9:15-ന് തുടങ്ങും. തയ്യാറാകൂ!"),
+    icon: "/static/posters/parammal-walking-club-logo.jpg",
+    badge: "/static/pwa-icon-192.png",
+    tag: "pwc-daily-walk-reminder",
+    data: { url: "/" }
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of clients) {
+      if (new URL(client.url).origin !== self.location.origin) continue;
+      await client.focus();
+      return;
+    }
+    await self.clients.openWindow("/");
+  })());
 });

@@ -1095,18 +1095,25 @@
       <section class="card">
         <div class="live-strip">
           <span>📍 Live GPS: <span id="gpsTimer">00:00</span> / <span id="gpsDist">0.00 km</span> · <span id="gpsSteps">0</span> estimated steps</span>
-          <span style="font-size:11px; color:var(--muted);" id="gpsStatusLabel">Ready</span>
+          <span style="font-size:11px; color:var(--muted);" id="gpsStatusLabel" role="status">തയ്യാർ</span>
         </div>
         <div style="margin:10px 0;">
-          <button type="button" class="btn-gold" id="toggleGpsBtn">Login to Start Walking</button>
+          <button type="button" class="btn-gold" id="toggleGpsBtn">ലോഗിൻ ചെയ്ത് നടത്തം തുടങ്ങുക</button>
         </div>
-        <p style="font-size:11px; line-height:1.5; color:var(--muted); margin-bottom:10px;">
-          Keep this screen open during a GPS walk. Supported browsers keep the screen awake while tracking, but may pause GPS if you switch apps or lock your phone.
+        <p lang="ml" style="font-size:12px; line-height:1.7; color:var(--muted); margin-bottom:10px;">
+          നടത്തം തുടങ്ങാൻ മുകളിലെ ബട്ടൺ അമർത്തി ലൊക്കേഷൻ അനുമതി നൽകുക. പൂർത്തിയാകുമ്പോൾ “നിർത്തി സംരക്ഷിക്കുക” അമർത്തുക.
         </p>
-        <p style="font-size:11px; line-height:1.5; color:var(--muted); margin-bottom:10px;">
-          If no movement is detected within 10 minutes of starting, tracking stops automatically and the walk is not saved.
+        <p lang="ml" style="font-size:12px; line-height:1.7; color:var(--muted); margin-bottom:10px;">
+          വെബ് ആപ്പിൽ GPS ശരിയായി ലഭിക്കാൻ ഈ പേജ് തുറന്നുവെക്കുക. മറ്റൊരു ആപ്പിലേക്ക് മാറുകയോ ഫോൺ ലോക്ക് ചെയ്യുകയോ ചെയ്താൽ ബ്രൗസർ ലൊക്കേഷൻ താൽക്കാലികമായി നിർത്താം; പശ്ചാത്തലത്തിൽ GPS തുടരുമെന്ന് ഉറപ്പില്ല.
         </p>
-        <label for="gpsRouteSelect">Walking place / route</label>
+        <p lang="ml" style="font-size:12px; line-height:1.7; color:var(--muted); margin-bottom:10px;">
+          ആരംഭിച്ച ശേഷം 10 മിനിറ്റിനുള്ളിൽ 20 മീറ്റർ നീക്കം കണ്ടെത്തിയില്ലെങ്കിൽ നടത്തം നിർത്തും; അത് ചരിത്രത്തിൽ സംരക്ഷിക്കില്ല.
+        </p>
+        <p lang="ml" style="font-size:11px; line-height:1.6; color:var(--muted); margin-bottom:10px;">
+          സ്ഥലനാമം കണ്ടെത്താൻ ഓരോ നടത്തത്തിന്റെയും തുടക്കത്തിലെ ഒരു GPS സ്ഥാനം OpenStreetMap Nominatim സേവനത്തിലേക്ക് അയയ്ക്കും. സ്ഥലം കണ്ടെത്താനായില്ലെങ്കിൽ താഴെ തിരഞ്ഞെടുത്ത റൂട്ട് ഉപയോഗിക്കും.
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap പകർപ്പവകാശ വിവരം</a>
+        </p>
+        <label for="gpsRouteSelect">GPS സ്ഥലം കണ്ടെത്താനായില്ലെങ്കിൽ ഉപയോഗിക്കേണ്ട റൂട്ട്</label>
         <select id="gpsRouteSelect" style="margin-bottom:10px;">
           <option value="Legacy AUP School Loop, Parammal">Legacy AUP School Loop, Parammal</option>
           <option value="Legacy AUP School to Palode Town">Legacy AUP School to Palode Town</option>
@@ -1115,8 +1122,8 @@
           <option value="Evening Neighbourhood Walk">Evening Neighbourhood Walk</option>
         </select>
         <div id="wardMap"></div>
-        <div style="font-size:11.5px; color:var(--muted); margin-top:7px;">
-          Keep this page open while walking. Steps are estimated from GPS distance, not counted by your phone's pedometer.
+        <div lang="ml" style="font-size:11.5px; color:var(--muted); margin-top:7px;">
+          ബ്രൗസർ പശ്ചാത്തലത്തിൽ GPS നിർത്തിയേക്കാം; സാധ്യമായത്ര ഈ പേജ് തുറന്നുവെക്കുക. ചുവടുകൾ GPS ദൂരത്തെ അടിസ്ഥാനമാക്കിയുള്ള ഏകദേശ കണക്കാണ്.
         </div>
       </section>
 
@@ -2310,6 +2317,7 @@
     let gpsStart = null;
     let gpsKm = 0;
     let prevPt = null;
+    let gpsFirstPoint = null;
     let gpsMovementAnchor = null;
     let gpsNoMovementTimer = null;
     let isWalking = false;
@@ -2356,6 +2364,50 @@
       }
     }
 
+    const walkPlaceCache = new Map();
+    let lastWalkPlaceLookupAt = 0;
+
+    async function lookupWalkPlace(point) {
+      const cacheKey = `${point[0].toFixed(3)},${point[1].toFixed(3)}`;
+      if (walkPlaceCache.has(cacheKey)) return walkPlaceCache.get(cacheKey);
+
+      const delayMs = Math.max(0, 1100 - (Date.now() - lastWalkPlaceLookupAt));
+      if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      lastWalkPlaceLookupAt = Date.now();
+
+      const url = new URL("https://nominatim.openstreetmap.org/reverse");
+      url.searchParams.set("format", "jsonv2");
+      url.searchParams.set("lat", String(point[0]));
+      url.searchParams.set("lon", String(point[1]));
+      url.searchParams.set("zoom", "17");
+      url.searchParams.set("addressdetails", "1");
+      url.searchParams.set("accept-language", "ml,en");
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`Place lookup returned HTTP ${response.status}.`);
+        const result = await response.json();
+        const address = result.address || {};
+        const locality = [
+          address.neighbourhood, address.suburb, address.quarter, address.hamlet,
+          address.village, address.town, address.city, address.municipality, address.county
+        ].find((value) => typeof value === "string" && value.trim());
+        const road = typeof address.road === "string" ? address.road.trim() : "";
+        const place = road && locality ? `${road}, ${locality}` : road || locality || result.name;
+        if (typeof place !== "string" || !place.trim()) {
+          throw new Error("Place lookup did not return a usable place name.");
+        }
+
+        const routeName = `നടത്തം - ${place.trim()}`.slice(0, 120);
+        walkPlaceCache.set(cacheKey, routeName);
+        return routeName;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
     const gpsBtn = document.getElementById("toggleGpsBtn");
     const gpsStatusLabel = document.getElementById("gpsStatusLabel");
 
@@ -2397,16 +2449,16 @@
       gpsClock = null;
       gpsNoMovementTimer = null;
       gpsMovementAnchor = null;
-      gpsBtn.textContent = getSessionMember() ? "Start Live Walk" : "Login to Start Walking";
+      gpsBtn.textContent = getSessionMember() ? "നടത്തം തുടങ്ങുക" : "ലോഗിൻ ചെയ്ത് നടത്തം തുടങ്ങുക";
       gpsBtn.className = "btn-gold";
 
       if (noMovement) {
-        const message = "Walk stopped: no movement was detected within 10 minutes. Nothing was saved.";
+        const message = "10 മിനിറ്റിനുള്ളിൽ നീക്കം കണ്ടെത്താത്തതിനാൽ നടത്തം നിർത്തി. നടത്തം സംരക്ഷിച്ചിട്ടില്ല.";
         gpsStatusLabel.textContent = message;
         showSuccessToast(message);
         if ("Notification" in window && Notification.permission === "granted") {
           try {
-            new Notification("Walk stopped", { body: message });
+            new Notification("നടത്തം നിർത്തി", { body: message });
           } catch (error) {
             console.warn("Could not display the walk inactivity notification.", error);
           }
@@ -2416,23 +2468,42 @@
 
       const mins = Math.max(1, Math.round((Date.now() - gpsStart) / 60000));
       if (gpsKm >= 0.05) {
-        gpsStatusLabel.textContent = "Saving walk...";
+        gpsBtn.disabled = true;
         try {
+          const fallbackRoute = gpsRouteSelect.value || "Live GPS Walk";
+          let routeName = fallbackRoute;
+          let placeLookupFailed = !gpsFirstPoint;
+          if (gpsFirstPoint) {
+            gpsStatusLabel.textContent = "നടത്തത്തിന്റെ സ്ഥലം കണ്ടെത്തുന്നു...";
+            try {
+              routeName = await lookupWalkPlace(gpsFirstPoint);
+            } catch (error) {
+              placeLookupFailed = true;
+              console.warn("Could not find a place name for the GPS walk; using the selected fallback route.", error);
+            }
+          }
+
+          gpsStatusLabel.textContent = "നടത്തം സംരക്ഷിക്കുന്നു...";
           await saveLog({
-            route: gpsRouteSelect.value || "Live GPS Walk",
+            route: routeName,
             km: parseFloat(gpsKm.toFixed(2)),
             mins,
             date: getTodayLocalISO(),
             gpsPath: routeCoords.length >= 2 ? routeCoords.slice() : null
           });
           await refreshStats();
-          gpsStatusLabel.textContent = "Walk saved. Open History to view it.";
-          showSuccessToast("Walk saved successfully.");
+          const message = placeLookupFailed
+            ? `നടത്തം സംരക്ഷിച്ചു. സ്ഥലം കണ്ടെത്താനായില്ല; “${routeName}” എന്ന റൂട്ട് ഉപയോഗിച്ചു.`
+            : `നടത്തം “${routeName}” എന്ന പേരിൽ സംരക്ഷിച്ചു.`;
+          gpsStatusLabel.textContent = message;
+          showSuccessToast(message);
         } catch (error) {
           displayBackendError("Could not save GPS walk", error);
+        } finally {
+          gpsBtn.disabled = false;
         }
       } else {
-        gpsStatusLabel.textContent = "Not saved: GPS walk must reach at least 0.05 km.";
+        gpsStatusLabel.textContent = "0.05 കി.മീ. എങ്കിലും GPS ദൂരം രേഖപ്പെടുത്തിയാൽ മാത്രമേ നടത്തം സംരക്ഷിക്കൂ.";
       }
     }
 
@@ -2440,9 +2511,9 @@
       if (!isWalking) return;
       if (document.visibilityState === "visible") {
         void acquireGpsWakeLock();
-        gpsStatusLabel.textContent = "GPS tracking resumed; keep this screen open.";
+        gpsStatusLabel.textContent = "GPS ട്രാക്കിംഗ് തുടരുന്നു; പേജ് തുറന്നുവെക്കുക.";
       } else {
-        gpsStatusLabel.textContent = "App is in the background; your device may pause GPS. Return to this screen.";
+        gpsStatusLabel.textContent = "ബ്രൗസർ പശ്ചാത്തലത്തിൽ GPS നിർത്തിയേക്കാം. സാധ്യമായത്ര ഈ പേജ് തുറന്നുവെക്കുക.";
       }
     });
 
@@ -2467,13 +2538,14 @@
           gpsBtn.disabled = false;
         }
         if (!("geolocation" in navigator)) {
-          gpsStatusLabel.textContent = "GPS unavailable";
+          gpsStatusLabel.textContent = "GPS ലഭ്യമല്ല.";
           return;
         }
         isWalking = true;
         void acquireGpsWakeLock();
         gpsKm = 0;
         prevPt = null;
+        gpsFirstPoint = null;
         gpsMovementAnchor = null;
         gpsStart = Date.now();
         routeCoords = [];
@@ -2481,9 +2553,9 @@
         document.getElementById("gpsDist").textContent = "0.00 km";
         document.getElementById("gpsSteps").textContent = "0";
         document.getElementById("gpsTimer").textContent = "00:00";
-        gpsBtn.textContent = "Stop & Save Walk";
+        gpsBtn.textContent = "നിർത്തി സംരക്ഷിക്കുക";
         gpsBtn.className = "btn-stop";
-        gpsStatusLabel.textContent = "Waiting for GPS fix...";
+        gpsStatusLabel.textContent = "GPS സ്ഥാനം ലഭിക്കാൻ കാത്തിരിക്കുന്നു...";
         gpsNoMovementTimer = setTimeout(() => {
           void stopGpsWalk({ noMovement: true });
         }, gpsNoMovementTimeoutMs);
@@ -2500,11 +2572,12 @@
             if (!isWalking) return;
             const { latitude, longitude, accuracy } = pos.coords;
             if (accuracy > 45) {
-              gpsStatusLabel.textContent = `Weak GPS signal (±${Math.round(accuracy)} m). Move outdoors.`;
+              gpsStatusLabel.textContent = `GPS സിഗ്നൽ ദുർബലമാണ് (±${Math.round(accuracy)} മീ). തുറസ്സായ സ്ഥലത്തേക്ക് മാറുക.`;
               return;
             }
-            gpsStatusLabel.textContent = "GPS tracking; keep this screen open.";
             const pt = [latitude, longitude];
+            if (!gpsFirstPoint) gpsFirstPoint = pt;
+            gpsStatusLabel.textContent = "GPS ട്രാക്കിംഗ് പ്രവർത്തിക്കുന്നു. പേജ് തുറന്നുവെക്കുക.";
             recordGpsMovement(pt);
             recordGpsPoint(pt);
             if (map && walkerMarker && routeLine) {
@@ -2525,11 +2598,11 @@
           (err) => {
             if (!isWalking) return;
             const messages = {
-              1: "Location permission denied. Allow location access in browser settings.",
-              2: "GPS location unavailable. Move outdoors and retry.",
-              3: "GPS timed out; waiting for a location fix."
+              1: "ലൊക്കേഷൻ അനുമതി ലഭിച്ചില്ല. ബ്രൗസർ ക്രമീകരണങ്ങളിൽ ലൊക്കേഷൻ അനുവദിക്കുക.",
+              2: "GPS സ്ഥാനം ലഭ്യമല്ല. തുറസ്സായ സ്ഥലത്തേക്ക് മാറി വീണ്ടും ശ്രമിക്കുക.",
+              3: "GPS സമയം കഴിഞ്ഞു; സ്ഥാനം ലഭിക്കാൻ കാത്തിരിക്കുന്നു."
             };
-            gpsStatusLabel.textContent = messages[err.code] || `GPS error: ${err.message}`;
+            gpsStatusLabel.textContent = messages[err.code] || `GPS പിശക്: ${err.message}`;
           },
           { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
         );
@@ -2582,7 +2655,7 @@
         localStorage.removeItem("pwc_admin_route_after_auth");
         fGoal.value = "30";
         document.getElementById("memberAccountBtn").textContent = "Login";
-        gpsBtn.textContent = "Login to Start Walking";
+        gpsBtn.textContent = "ലോഗിൻ ചെയ്ത് നടത്തം തുടങ്ങുക";
         adminEditorBox.style.display = "none";
         if (document.getElementById("pane-admin").classList.contains("active")) {
           history.replaceState(null, "", `${location.pathname}${location.search}`);
@@ -2606,7 +2679,7 @@
       }
       fGoal.value = String(currentMember.monthlyGoal);
       document.getElementById("memberAccountBtn").textContent = `👤 ${currentMember.name}`;
-      if (!isWalking) gpsBtn.textContent = "Start Live Walk";
+      if (!isWalking) gpsBtn.textContent = "നടത്തം തുടങ്ങുക";
       memberLoginBackdrop.classList.remove("open");
       await refreshStats();
 

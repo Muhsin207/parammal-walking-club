@@ -87,4 +87,6 @@ The PWA requests location only after a signed-in member starts a walk. Supported
 
 If the GPS tracker detects less than 20 metres of movement within 10 minutes of starting, it stops the walk and does not save it. A browser notification is also shown when notification permission is already granted.
 
+For place-based history labels, the browser sends one accurate starting GPS point per completed walk to the OpenStreetMap Nominatim reverse-geocoding service. The route label is stored with the member's private walk record; the GPS path remains private as described above. If the lookup is unavailable, the selected fallback route is used and the app reports that. The app does not send every GPS update to the geocoder. See the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) before increasing usage; use a hosted geocoding service if the club's traffic outgrows the public service policy.
+
 For Firebase deployments, deploy the updated `firestore.rules` and `firestore.indexes.json` as well. The public leaderboard RPC is provided by the Supabase backend.

@@ -24,14 +24,16 @@ Deno.serve(async (request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const cronSecret = Deno.env.get("WALK_REMINDER_CRON_SECRET");
   const vapidPublicKey = Deno.env.get("VAPID_PUBLIC_KEY");
   const vapidPrivateKey = Deno.env.get("VAPID_PRIVATE_KEY");
   const vapidSubject = Deno.env.get("VAPID_SUBJECT");
-  if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
+  if (!supabaseUrl || !serviceRoleKey || !cronSecret ||
+      !vapidPublicKey || !vapidPrivateKey || !vapidSubject) {
     console.error("Push reminder function secrets are incomplete.");
     return jsonResponse({ error: "Push reminder service is not configured." }, 503);
   }
-  if (request.headers.get("Authorization") !== `Bearer ${serviceRoleKey}`) {
+  if (request.headers.get("x-cron-secret") !== cronSecret) {
     return jsonResponse({ error: "Unauthorized." }, 401);
   }
 

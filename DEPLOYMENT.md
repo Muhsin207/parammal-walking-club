@@ -44,16 +44,16 @@ Walk history and precise GPS routes are visible only to the signed-in member who
 Push delivery requires HTTPS, the migration above, a VAPID key pair, the Supabase Edge Function, and a daily Supabase Cron job. No cloud resources are configured or deployed by the local build.
 
 1. Generate a VAPID key pair with `npx web-push generate-vapid-keys`. Keep the private key secret; never put it in this repository.
-2. Set the Edge Function secrets from the repository root:
+2. Generate a long random value for `WALK_REMINDER_CRON_SECRET`. Set the Edge Function secrets from the repository root:
 
    ```powershell
-   supabase secrets set "VAPID_PUBLIC_KEY=<public-key>" "VAPID_PRIVATE_KEY=<private-key>" "VAPID_SUBJECT=mailto:club@example.org"
+   supabase secrets set "VAPID_PUBLIC_KEY=<public-key>" "VAPID_PRIVATE_KEY=<private-key>" "VAPID_SUBJECT=mailto:club@example.org" "WALK_REMINDER_CRON_SECRET=<random-secret>"
    supabase functions deploy send-walk-reminder
    ```
 
    Supabase provides `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. The function uses the service-role key only server-side.
 3. Set `vapidPublicKey` in `static/supabase-config.js` to the generated **public** key, rebuild `dist`, and redeploy the static site. The publishable key remains public; do not add the private VAPID key or service-role key to frontend files.
-4. In the Supabase Dashboard, enable the `pg_cron`, `pg_net`, and Vault extensions. Add two Vault secrets named `project_url` (the Supabase project URL) and `service_role_key` (the project's service-role key). Do not paste the service-role key into source control.
+4. Configure `send-walk-reminder` with JWT verification disabled; the function authenticates scheduled calls using `WALK_REMINDER_CRON_SECRET`. In the Supabase Dashboard, enable the `pg_cron` and `pg_net` extensions. Add three Vault secrets named `project_url` (the Supabase project URL), `publishable_key` (the app's publishable key), and `walk_reminder_cron_secret` (the same random value as the Edge Function secret). Do not put the cron secret in source control.
 5. In the SQL editor, schedule the 8:45 PM Asia/Kolkata delivery (15:15 UTC). The SQL uses the Vault secrets, not literal credentials:
 
    ```sql
@@ -70,9 +70,8 @@ Push delivery requires HTTPS, the migration above, a VAPID key pair, the Supabas
          || '/functions/v1/send-walk-reminder',
        headers := jsonb_build_object(
          'Content-Type', 'application/json',
-         'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key'),
-         'Authorization', 'Bearer ' ||
-           (select decrypted_secret from vault.decrypted_secrets where name = 'service_role_key')
+         'apikey', (select decrypted_secret from vault.decrypted_secrets where name = 'publishable_key'),
+         'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'walk_reminder_cron_secret')
        ),
        body := '{}'::jsonb
      );

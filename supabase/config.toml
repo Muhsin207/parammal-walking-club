@@ -1,0 +1,4 @@
+project_id = "hkxknzddqymtegmbpbmm"
+
+[functions.send-walk-reminder]
+verify_jwt = false

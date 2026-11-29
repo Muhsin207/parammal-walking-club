@@ -1103,6 +1103,9 @@
         <p style="font-size:11px; line-height:1.5; color:var(--muted); margin-bottom:10px;">
           Keep this screen open during a GPS walk. Supported browsers keep the screen awake while tracking, but may pause GPS if you switch apps or lock your phone.
         </p>
+        <p style="font-size:11px; line-height:1.5; color:var(--muted); margin-bottom:10px;">
+          If no movement is detected within 10 minutes of starting, tracking stops automatically and the walk is not saved.
+        </p>
         <label for="gpsRouteSelect">Walking place / route</label>
         <select id="gpsRouteSelect" style="margin-bottom:10px;">
           <option value="Legacy AUP School Loop, Parammal">Legacy AUP School Loop, Parammal</option>
@@ -2307,7 +2310,11 @@
     let gpsStart = null;
     let gpsKm = 0;
     let prevPt = null;
+    let gpsMovementAnchor = null;
+    let gpsNoMovementTimer = null;
     let isWalking = false;
+    const gpsNoMovementTimeoutMs = 10 * 60 * 1000;
+    const gpsMovementThresholdKm = 0.02;
 
     function distKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
@@ -2326,6 +2333,27 @@
         routeCoords = routeCoords.filter((_, index) => index % 2 === 0);
       }
       routeCoords.push(point);
+    }
+
+    function recordGpsMovement(point) {
+      if (!gpsMovementAnchor) {
+        gpsMovementAnchor = point;
+        return;
+      }
+
+      const movementKm = distKm(
+        gpsMovementAnchor[0],
+        gpsMovementAnchor[1],
+        point[0],
+        point[1]
+      );
+      if (movementKm >= gpsMovementThresholdKm && movementKm < 0.5) {
+        gpsMovementAnchor = point;
+        if (gpsNoMovementTimer !== null) clearTimeout(gpsNoMovementTimer);
+        gpsNoMovementTimer = null;
+      } else if (movementKm >= 0.5) {
+        gpsMovementAnchor = point;
+      }
     }
 
     const gpsBtn = document.getElementById("toggleGpsBtn");
@@ -2355,6 +2383,56 @@
         wakeLock.release().catch((error) => {
           console.error("Could not release the GPS screen wake lock.", error);
         });
+      }
+    }
+
+    async function stopGpsWalk({ noMovement = false } = {}) {
+      if (!isWalking) return;
+      isWalking = false;
+      if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
+      if (gpsClock !== null) clearInterval(gpsClock);
+      if (gpsNoMovementTimer !== null) clearTimeout(gpsNoMovementTimer);
+      releaseGpsWakeLock();
+      gpsWatch = null;
+      gpsClock = null;
+      gpsNoMovementTimer = null;
+      gpsMovementAnchor = null;
+      gpsBtn.textContent = getSessionMember() ? "Start Live Walk" : "Login to Start Walking";
+      gpsBtn.className = "btn-gold";
+
+      if (noMovement) {
+        const message = "Walk stopped: no movement was detected within 10 minutes. Nothing was saved.";
+        gpsStatusLabel.textContent = message;
+        showSuccessToast(message);
+        if ("Notification" in window && Notification.permission === "granted") {
+          try {
+            new Notification("Walk stopped", { body: message });
+          } catch (error) {
+            console.warn("Could not display the walk inactivity notification.", error);
+          }
+        }
+        return;
+      }
+
+      const mins = Math.max(1, Math.round((Date.now() - gpsStart) / 60000));
+      if (gpsKm >= 0.05) {
+        gpsStatusLabel.textContent = "Saving walk...";
+        try {
+          await saveLog({
+            route: gpsRouteSelect.value || "Live GPS Walk",
+            km: parseFloat(gpsKm.toFixed(2)),
+            mins,
+            date: getTodayLocalISO(),
+            gpsPath: routeCoords.length >= 2 ? routeCoords.slice() : null
+          });
+          await refreshStats();
+          gpsStatusLabel.textContent = "Walk saved. Open History to view it.";
+          showSuccessToast("Walk saved successfully.");
+        } catch (error) {
+          displayBackendError("Could not save GPS walk", error);
+        }
+      } else {
+        gpsStatusLabel.textContent = "Not saved: GPS walk must reach at least 0.05 km.";
       }
     }
 
@@ -2396,6 +2474,7 @@
         void acquireGpsWakeLock();
         gpsKm = 0;
         prevPt = null;
+        gpsMovementAnchor = null;
         gpsStart = Date.now();
         routeCoords = [];
         if (routeLine) routeLine.setLatLngs([]);
@@ -2405,6 +2484,9 @@
         gpsBtn.textContent = "Stop & Save Walk";
         gpsBtn.className = "btn-stop";
         gpsStatusLabel.textContent = "Waiting for GPS fix...";
+        gpsNoMovementTimer = setTimeout(() => {
+          void stopGpsWalk({ noMovement: true });
+        }, gpsNoMovementTimeoutMs);
 
         gpsClock = setInterval(() => {
           const sec = Math.floor((Date.now() - gpsStart) / 1000);
@@ -2415,6 +2497,7 @@
 
         gpsWatch = navigator.geolocation.watchPosition(
           (pos) => {
+            if (!isWalking) return;
             const { latitude, longitude, accuracy } = pos.coords;
             if (accuracy > 45) {
               gpsStatusLabel.textContent = `Weak GPS signal (±${Math.round(accuracy)} m). Move outdoors.`;
@@ -2422,6 +2505,7 @@
             }
             gpsStatusLabel.textContent = "GPS tracking; keep this screen open.";
             const pt = [latitude, longitude];
+            recordGpsMovement(pt);
             recordGpsPoint(pt);
             if (map && walkerMarker && routeLine) {
               walkerMarker.setLatLng(pt);
@@ -2439,6 +2523,7 @@
             prevPt = pt;
           },
           (err) => {
+            if (!isWalking) return;
             const messages = {
               1: "Location permission denied. Allow location access in browser settings.",
               2: "GPS location unavailable. Move outdoors and retry.",
@@ -2449,35 +2534,7 @@
           { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
         );
       } else {
-        isWalking = false;
-        if (gpsWatch !== null) navigator.geolocation.clearWatch(gpsWatch);
-        if (gpsClock !== null) clearInterval(gpsClock);
-        releaseGpsWakeLock();
-        gpsWatch = null;
-        gpsClock = null;
-        gpsBtn.textContent = getSessionMember() ? "Start Live Walk" : "Login to Start Walking";
-        gpsBtn.className = "btn-gold";
-
-        const mins = Math.max(1, Math.round((Date.now() - gpsStart) / 60000));
-        if (gpsKm >= 0.05) {
-          gpsStatusLabel.textContent = "Saving walk...";
-          try {
-            await saveLog({
-              route: gpsRouteSelect.value || "Live GPS Walk",
-              km: parseFloat(gpsKm.toFixed(2)),
-              mins,
-              date: getTodayLocalISO(),
-              gpsPath: routeCoords.length >= 2 ? routeCoords.slice() : null
-            });
-            await refreshStats();
-            gpsStatusLabel.textContent = "Walk saved. Open History to view it.";
-            showSuccessToast("Walk saved successfully.");
-          } catch (error) {
-            displayBackendError("Could not save GPS walk", error);
-          }
-        } else {
-          gpsStatusLabel.textContent = "Not saved: GPS walk must reach at least 0.05 km.";
-        }
+        await stopGpsWalk();
       }
     });
 

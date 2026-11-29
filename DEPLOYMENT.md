@@ -85,4 +85,6 @@ Push delivery requires HTTPS, the migration above, a VAPID key pair, the Supabas
 
 The PWA requests location only after a signed-in member starts a walk. Supported browsers keep the screen awake while tracking, but browsers can pause location when the app is backgrounded or the phone is locked. Keep the app open for the most reliable track; true background GPS requires a native mobile app.
 
+If the GPS tracker detects less than 20 metres of movement within 10 minutes of starting, it stops the walk and does not save it. A browser notification is also shown when notification permission is already granted.
+
 For Firebase deployments, deploy the updated `firestore.rules` and `firestore.indexes.json` as well. The public leaderboard RPC is provided by the Supabase backend.

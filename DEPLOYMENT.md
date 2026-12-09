@@ -90,3 +90,14 @@ If the GPS tracker detects less than 20 metres of movement within 10 minutes of 
 For place-based history labels, the browser sends one accurate starting GPS point per completed walk to the OpenStreetMap Nominatim reverse-geocoding service. The route label is stored with the member's private walk record; the GPS path remains private as described above. If the lookup is unavailable, the selected fallback route is used and the app reports that. The app does not send every GPS update to the geocoder. See the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/) before increasing usage; use a hosted geocoding service if the club's traffic outgrows the public service policy.
 
 For Firebase deployments, deploy the updated `firestore.rules` and `firestore.indexes.json` as well. The public leaderboard RPC is provided by the Supabase backend.
+
+## GitHub Pages deployment
+
+The repository includes `.github/workflows/deploy-pages.yml`, which rebuilds and deploys the PWA whenever changes are pushed to `main`.
+
+1. Open the GitHub repository **Settings -> Pages**.
+2. Set **Source** to **GitHub Actions**.
+3. Push this repository to `main`, or run **Deploy PWA to GitHub Pages** from the Actions tab.
+4. Open the published GitHub Pages URL and confirm the Supabase login and public leaderboard load.
+
+The generated `dist` folder is ignored by Git; GitHub Actions creates a fresh build from `index.html` and `static`.

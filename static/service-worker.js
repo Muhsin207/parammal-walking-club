@@ -1,10 +1,11 @@
-const CACHE_NAME = "parammal-walking-club-shell-v2";
+const CACHE_NAME = "parammal-walking-club-shell-v3";
+const APP_BASE = new URL("./", self.registration?.scope || self.location.href);
 const APP_SHELL = [
-  "/",
-  "/static/manifest.webmanifest",
-  "/static/pwa-icon-192.png",
-  "/static/pwa-icon-512.png",
-  "/static/pwa-icon-180.png"
+  APP_BASE.href,
+  new URL("./static/manifest.webmanifest", APP_BASE).href,
+  new URL("./static/pwa-icon-192.png", APP_BASE).href,
+  new URL("./static/pwa-icon-512.png", APP_BASE).href,
+  new URL("./static/pwa-icon-180.png", APP_BASE).href
 ];
 
 self.addEventListener("install", (event) => {
@@ -34,11 +35,11 @@ self.addEventListener("fetch", (event) => {
     fetch(request).then((response) => {
       if (response.ok) {
         const copy = response.clone();
-        event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.put("/", copy)));
+        event.waitUntil(        caches.open(CACHE_NAME).then((cache) => cache.put(APP_BASE.href, copy)));
       }
       return response;
     }).catch(async () => {
-      const cachedPage = await caches.match("/");
+      const cachedPage = await caches.match(APP_BASE.href);
       if (cachedPage) return cachedPage;
       throw new Error("The app shell is not available offline.");
     })
@@ -58,10 +59,10 @@ self.addEventListener("push", (event) => {
   const title = String(payload.title || "Parammal Walking Club");
   const options = {
     body: String(payload.body || "നമ്മുടെ നടത്തം രാത്രി 9:15-ന് തുടങ്ങും. തയ്യാറാകൂ!"),
-    icon: "/static/posters/parammal-walking-club-logo.jpg",
-    badge: "/static/pwa-icon-192.png",
+    icon: new URL("./static/posters/parammal-walking-club-logo.jpg", APP_BASE).href,
+    badge: new URL("./static/pwa-icon-192.png", APP_BASE).href,
     tag: "pwc-daily-walk-reminder",
-    data: { url: "/" }
+    data: { url: APP_BASE.href }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
@@ -75,6 +76,6 @@ self.addEventListener("notificationclick", (event) => {
       await client.focus();
       return;
     }
-    await self.clients.openWindow("/");
+    await self.clients.openWindow(APP_BASE.href);
   })());
 });

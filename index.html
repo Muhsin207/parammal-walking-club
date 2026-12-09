@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Parammal Club" />
   <title>Parammal Walking Club — Ward Health & Distance Tracker</title>
-  <link rel="manifest" href="/static/manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="/static/pwa-icon-180.png" />
+  <link rel="manifest" href="./static/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./static/pwa-icon-180.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@500;700&family=Noto+Serif+Malayalam:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -39,7 +39,7 @@
     body {
       background: var(--cream);
       color: var(--text);
-      padding-bottom: 84px;
+      padding-bottom: 96px;
     }
 
     /* Top Poster & Slider Header */
@@ -156,6 +156,7 @@
       font-weight: 800;
       cursor: pointer;
     }
+    .notice-trigger[hidden] { display: none !important; }
 
     /* Mode 1: 1-Day Inauguration Poster Section */
     .inaugural-bar {
@@ -678,6 +679,7 @@
 
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
+    .tab-pane[hidden] { display: none !important; }
 
     /* Optional Announcement Pop-up Modal */
     .modal-backdrop {
@@ -865,33 +867,77 @@
     /* Bottom Navigation */
     .bottom-nav {
       position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: #fff;
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      padding: 7px 4px calc(7px + env(safe-area-inset-bottom));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: calc(9px + env(safe-area-inset-bottom));
+      max-width: 640px;
+      margin-inline: auto;
+      display: flex;
+      align-items: stretch;
+      gap: 4px;
+      padding: 6px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(120, 16, 66, 0.12);
+      border-radius: 20px;
+      box-shadow: 0 10px 32px rgba(49, 18, 34, 0.18);
+      backdrop-filter: blur(16px);
       z-index: 60;
     }
 
     .nav-btn {
-      background: none;
-      border: none;
+      flex: 1 1 0;
+      min-width: 0;
+      border: 0;
+      border-radius: 14px;
+      background: transparent;
       color: var(--muted);
-      font-size: 10.5px;
+      font-size: clamp(8px, 2.4vw, 10px);
       font-weight: 700;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
+      justify-content: center;
+      gap: 4px;
       cursor: pointer;
-      padding: 3px 2px;
+      padding: 5px 1px 4px;
+      line-height: 1.05;
+      white-space: nowrap;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
     }
 
-    .nav-btn.active { color: var(--maroon); }
-    .nav-ico { font-size: 17px; line-height: 1; }
+    .nav-btn[hidden] { display: none !important; }
+    .nav-btn:hover { background: #F7EFF3; }
+    .nav-btn:active { transform: scale(0.96); }
+    .nav-btn:focus-visible {
+      outline: 2px solid var(--magenta);
+      outline-offset: 2px;
+    }
+    .nav-btn.active {
+      background: #F7EAF0;
+      color: var(--maroon);
+    }
+    .nav-ico {
+      width: 28px;
+      height: 27px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      line-height: 1;
+      transition: background-color 0.18s ease, color 0.18s ease;
+    }
+    .nav-ico svg {
+      width: 18px;
+      height: 18px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .nav-btn.active .nav-ico {
+      background: var(--maroon);
+      color: #fff;
+    }
 
     .member-pill {
       background: rgba(255, 255, 255, 0.16);
@@ -1021,8 +1067,9 @@
     @media (max-width: 440px) {
       .grid-2 { grid-template-columns: 1fr; }
       .stat-num { font-size: 16px; }
-      .nav-btn { font-size: 9px; }
-      .nav-ico { font-size: 15px; }
+      .bottom-nav { gap: 2px; padding: 5px; }
+      .nav-btn { font-size: 8px; }
+      .nav-ico { width: 26px; height: 25px; }
     }
   </style>
 </head>
@@ -1033,7 +1080,7 @@
     <div class="hero-inner">
       <div class="hero-top">
         <div class="club-brand">
-          <img class="club-badge" src="/static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
+          <img class="club-badge" src="./static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
           <div>
             <div class="club-title">PARAMMAL WALKING CLUB</div>
             <div class="club-sub">Thachanattukara Panchayat • Ward Health</div>
@@ -1042,7 +1089,7 @@
 
         <div class="top-actions">
           <button type="button" class="member-pill" id="memberAccountBtn" title="Member account">Login</button>
-          <button type="button" class="notice-trigger" id="reopenNoticeBtn" title="View Announcement">📢</button>
+          <button type="button" class="notice-trigger" id="reopenNoticeBtn" title="View Announcement" hidden>📢</button>
         </div>
       </div>
 
@@ -1226,7 +1273,7 @@
     </div>
 
     <!-- TAB 5: LEADERBOARD -->
-    <div id="pane-leaderboard" class="tab-pane">
+    <div id="pane-leaderboard" class="tab-pane" hidden>
       <section class="card">
         <div class="card-head">
           <div class="card-title">Walking Leaderboard</div>
@@ -1338,7 +1385,7 @@
   <div class="modal-backdrop" id="annModalBackdrop" role="dialog" aria-modal="true" aria-label="Walking Club message" aria-describedby="annModalBodyMl">
     <div class="announcement-modal">
       <button type="button" class="modal-close" id="closeAnnX" aria-label="Close">✕</button>
-      <img class="announcement-logo" src="/static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
+      <img class="announcement-logo" src="./static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
       <div class="ann-heading" id="annModalTitle"></div>
       <div class="ann-heading-ml" id="annModalTitleMl"></div>
       <div id="weeklyTopperCard" class="weekly-topper-card" hidden>
@@ -1360,33 +1407,47 @@
   </div>
 
   <!-- Bottom Navigation -->
-  <nav class="bottom-nav">
+  <nav class="bottom-nav" aria-label="Main navigation">
     <button type="button" class="nav-btn active" data-target="pane-track">
-      <span class="nav-ico">🧭</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+      </span>
       <span>Track</span>
     </button>
     <button type="button" class="nav-btn" data-target="pane-history">
-      <span class="nav-ico">🕒</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      </span>
       <span>History</span>
     </button>
     <button type="button" class="nav-btn" data-target="pane-routes">
-      <span class="nav-ico">🗺️</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>
+      </span>
       <span>Routes</span>
     </button>
     <button type="button" class="nav-btn" data-target="pane-progress">
-      <span class="nav-ico">📈</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/><path d="M16 6h4v4"/></svg>
+      </span>
       <span>Progress</span>
     </button>
-    <button type="button" class="nav-btn" data-target="pane-leaderboard">
-      <span class="nav-ico">🏆</span>
+    <button type="button" class="nav-btn" data-target="pane-leaderboard" data-member-only="true" hidden>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v2a4 4 0 0 0 4 4M17 6h3v2a4 4 0 0 1-4 4"/></svg>
+      </span>
       <span>Leaders</span>
     </button>
     <button type="button" class="nav-btn" data-target="pane-notifications">
-      <span class="nav-ico">🔔</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+      </span>
       <span>Notify</span>
     </button>
     <button type="button" class="nav-btn" data-target="pane-ward">
-      <span class="nav-ico">ⓘ</span>
+      <span class="nav-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg>
+      </span>
       <span>Ward Info</span>
     </button>
   </nav>
@@ -1448,7 +1509,7 @@
   <div class="modal-backdrop" id="homeScreenHelpModal" role="dialog" aria-modal="true" aria-labelledby="homeScreenHelpTitle" aria-describedby="homeScreenHelpCopy">
     <div class="announcement-modal home-screen-help-panel">
       <button type="button" class="modal-close" id="closeHomeScreenHelpX" aria-label="അടയ്ക്കുക">✕</button>
-      <img class="announcement-logo" src="/static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
+      <img class="announcement-logo" src="./static/posters/parammal-walking-club-logo.jpg" alt="Parammal Walking Club logo" />
       <div class="ann-heading-ml" id="homeScreenHelpTitle" lang="ml">ആപ്പ് ഹോം സ്‌ക്രീനിലേക്ക് ചേർക്കുന്ന വിധം</div>
       <div class="home-screen-help-copy" id="homeScreenHelpCopy" lang="ml">
         <p>പാറമ്മൽ വാക്കിംഗ് ക്ലബ് ആപ്പ് ഹോം സ്‌ക്രീനിൽ ചേർത്താൽ, ഒരു സ്പർശത്തിൽ തുറക്കാം.</p>
@@ -1463,13 +1524,13 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="/static/supabase-config.js"></script>
-  <script src="/static/supabase-client.js"></script>
+  <script src="./static/supabase-config.js"></script>
+  <script src="./static/supabase-client.js"></script>
   <script>
     let currentMember = null;
 
     const memberPoster = {
-      image: "/static/posters/parammal-walking-club-member-poster.png",
+      image: "./static/posters/parammal-walking-club-member-poster.png",
       caption: "Parammal Walking Club member poster",
       aspectRatio: 1024 / 768
     };
@@ -1578,6 +1639,10 @@
 
     // Navigation
     function showPane(paneId) {
+      if (paneId === "pane-leaderboard" && !currentMember) {
+        openMemberLogin();
+        return;
+      }
       document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
       document.getElementById(paneId).classList.add("active");
       document.querySelectorAll(".nav-btn").forEach((b) => {
@@ -1596,6 +1661,24 @@
       }
       if (paneId === "pane-leaderboard") void refreshLeaderboard();
       window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateMemberNavigation() {
+      const signedIn = Boolean(currentMember);
+      const leaderboardButton = document.querySelector('[data-target="pane-leaderboard"]');
+      const leaderboardPane = document.getElementById("pane-leaderboard");
+      document.getElementById("reopenNoticeBtn").hidden = !signedIn;
+      if (!signedIn && leaderboardPane.classList.contains("active")) {
+        showPane("pane-track");
+      }
+      leaderboardButton.hidden = !signedIn;
+      leaderboardPane.hidden = !signedIn;
+      if (!signedIn) {
+        cachedLeaderboard = [];
+        document.getElementById("leaderboardList").innerHTML = "";
+        document.getElementById("leaderboardStatus").textContent = "";
+        closeAnnouncementModal();
+      }
     }
 
     document.querySelectorAll(".nav-btn").forEach((btn) => {
@@ -1647,10 +1730,17 @@
     async function refreshLeaderboard() {
       const list = document.getElementById("leaderboardList");
       const status = document.getElementById("leaderboardStatus");
+      if (!currentMember) {
+        cachedLeaderboard = [];
+        list.innerHTML = "";
+        status.textContent = "";
+        return;
+      }
       list.innerHTML = "";
       status.textContent = "Loading leaderboard…";
       try {
         const rows = await window.PWCSupabase.getPublicLeaderboard();
+        if (!currentMember) return;
         cachedLeaderboard = rows.map((row) => {
           const entry = {
             displayName: String(row.display_name || "").trim(),
@@ -1855,6 +1945,7 @@
     }
 
     async function openAnnouncementModal(force = false) {
+      if (!currentMember) return;
       annState = { ...defaultAnnouncement, ...siteContent.announcement };
       if (!force && !annState.enabled) return;
 
@@ -1875,6 +1966,7 @@
       learnMoreButton.style.display = annState.linkUrl ? "" : "none";
       document.querySelector(".ann-actions").classList.toggle("single-action", !annState.linkUrl);
       await refreshWeeklyTopperCard();
+      if (!currentMember) return;
       annModal.classList.add("open");
     }
 
@@ -2316,13 +2408,17 @@
     let gpsWakeLock = null;
     let gpsStart = null;
     let gpsKm = 0;
-    let prevPt = null;
+    let gpsDistanceAnchor = null;
+    let gpsDistanceAnchorAt = null;
     let gpsFirstPoint = null;
     let gpsMovementAnchor = null;
     let gpsNoMovementTimer = null;
     let isWalking = false;
     const gpsNoMovementTimeoutMs = 10 * 60 * 1000;
     const gpsMovementThresholdKm = 0.02;
+    const gpsMinimumSegmentKm = 0.004;
+    const gpsMaximumWalkingSpeedMps = 3;
+    const gpsMaximumUnreportedSpeedMps = 5;
 
     function distKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
@@ -2362,6 +2458,55 @@
       } else if (movementKm >= 0.5) {
         gpsMovementAnchor = point;
       }
+    }
+
+    function recordGpsDistance(position) {
+      const { latitude, longitude, speed } = position.coords;
+      const point = [latitude, longitude];
+      const timestamp = position.timestamp;
+      if (!gpsDistanceAnchor) {
+        gpsDistanceAnchor = point;
+        gpsDistanceAnchorAt = timestamp;
+        return "initializing";
+      }
+
+      const distanceKm = distKm(
+        gpsDistanceAnchor[0],
+        gpsDistanceAnchor[1],
+        latitude,
+        longitude
+      );
+      if (distanceKm < gpsMinimumSegmentKm) return "accumulating";
+      if (distanceKm >= 0.5) {
+        gpsDistanceAnchor = point;
+        gpsDistanceAnchorAt = timestamp;
+        return "gps-jump";
+      }
+
+      const elapsedSeconds = (timestamp - gpsDistanceAnchorAt) / 1000;
+      const calculatedSpeedMps = elapsedSeconds > 0
+        ? (distanceKm * 1000) / elapsedSeconds
+        : null;
+      const hasReportedSpeed = Number.isFinite(speed) && speed >= 0;
+      const reportedSpeedIsFast = hasReportedSpeed &&
+        speed > gpsMaximumWalkingSpeedMps &&
+        calculatedSpeedMps !== null &&
+        calculatedSpeedMps > gpsMaximumWalkingSpeedMps;
+      const calculatedSpeedIsFast = calculatedSpeedMps !== null &&
+        calculatedSpeedMps > (hasReportedSpeed ? 8 : gpsMaximumUnreportedSpeedMps);
+      if (reportedSpeedIsFast || calculatedSpeedIsFast) {
+        gpsDistanceAnchor = point;
+        gpsDistanceAnchorAt = timestamp;
+        return "too-fast";
+      }
+      if (elapsedSeconds <= 0) return "accumulating";
+
+      gpsKm += distanceKm;
+      document.getElementById("gpsDist").textContent = `${gpsKm.toFixed(2)} km`;
+      document.getElementById("gpsSteps").textContent = Math.round(gpsKm * 1312).toLocaleString();
+      gpsDistanceAnchor = point;
+      gpsDistanceAnchorAt = timestamp;
+      return "counted";
     }
 
     const walkPlaceCache = new Map();
@@ -2449,6 +2594,8 @@
       gpsClock = null;
       gpsNoMovementTimer = null;
       gpsMovementAnchor = null;
+      gpsDistanceAnchor = null;
+      gpsDistanceAnchorAt = null;
       gpsBtn.textContent = getSessionMember() ? "നടത്തം തുടങ്ങുക" : "ലോഗിൻ ചെയ്ത് നടത്തം തുടങ്ങുക";
       gpsBtn.className = "btn-gold";
 
@@ -2544,7 +2691,8 @@
         isWalking = true;
         void acquireGpsWakeLock();
         gpsKm = 0;
-        prevPt = null;
+        gpsDistanceAnchor = null;
+        gpsDistanceAnchorAt = null;
         gpsFirstPoint = null;
         gpsMovementAnchor = null;
         gpsStart = Date.now();
@@ -2576,24 +2724,20 @@
               return;
             }
             const pt = [latitude, longitude];
-            if (!gpsFirstPoint) gpsFirstPoint = pt;
-            gpsStatusLabel.textContent = "GPS ട്രാക്കിംഗ് പ്രവർത്തിക്കുന്നു. പേജ് തുറന്നുവെക്കുക.";
-            recordGpsMovement(pt);
-            recordGpsPoint(pt);
+            const distanceStatus = recordGpsDistance(pos);
+            gpsStatusLabel.textContent = distanceStatus === "too-fast"
+              ? "വാഹനവേഗം കണ്ടെത്തി; ദൂരവും ചുവടുകളും നടത്തമായി കണക്കാക്കിയിട്ടില്ല."
+              : "GPS ട്രാക്കിംഗ് പ്രവർത്തിക്കുന്നു. പേജ് തുറന്നുവെക്കുക.";
+            if (distanceStatus === "counted") {
+              if (!gpsFirstPoint) gpsFirstPoint = pt;
+              recordGpsMovement(pt);
+              recordGpsPoint(pt);
+            }
             if (map && walkerMarker && routeLine) {
               walkerMarker.setLatLng(pt);
               routeLine.setLatLngs(routeCoords);
               map.panTo(pt);
             }
-            if (prevPt) {
-              const d = distKm(prevPt[0], prevPt[1], latitude, longitude);
-              if (d >= 0.004 && d < 0.5) {
-                gpsKm += d;
-                document.getElementById("gpsDist").textContent = `${gpsKm.toFixed(2)} km`;
-                document.getElementById("gpsSteps").textContent = Math.round(gpsKm * 1312).toLocaleString();
-              }
-            }
-            prevPt = pt;
           },
           (err) => {
             if (!isWalking) return;
@@ -2649,6 +2793,7 @@
       } catch (error) {
         if (error.status !== 401) throw error;
         currentMember = null;
+        updateMemberNavigation();
         cachedLogs = [];
         hasMoreWalkLogs = false;
         renderStats(cachedLogs);
@@ -2672,6 +2817,7 @@
         isAdmin: profile.isAdmin,
         monthlyGoal: Number(profile.monthlyGoal || 30)
       };
+      updateMemberNavigation();
       if (accountChanged) {
         cachedLogs = [];
         hasMoreWalkLogs = false;
@@ -2840,7 +2986,7 @@
       });
 
       if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("/service-worker.js")
+        navigator.serviceWorker.register("./service-worker.js")
           .catch((error) => console.error("Service worker registration failed.", error));
       }
     })();
